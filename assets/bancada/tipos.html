@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Verificação de tipos</title><pre id="o">verificando (leva alguns segundos)...</pre>
+<script src="vendor/typescript.js"></script><script>
+const ler=p=>{const r=new XMLHttpRequest(); r.open('GET',p+'?v='+Date.now(),false); r.send(); return r.status===200?r.responseText:undefined};
+const config=JSON.parse(ler('config.json'));
+const link="import type { AnchorHTMLAttributes, ReactElement } from 'react';export default function Link(props: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }): ReactElement;";
+const memo={}; const pegar=f=>{f=f.replace(/^\//,''); if(!(f in memo)) memo[f]=f==='tipos/next-link.d.ts'?link:f==='tipos/next.d.ts'?"export declare function useRouter(): { push(h: string): void; replace(h: string): void; refresh(): void };export declare function usePathname(): string;":ler(f); return memo[f]};
+const mapa={'react':'react.d.ts','react/jsx-runtime':'jsx-runtime.d.ts','csstype':'csstype.d.ts','prop-types':'prop-types.d.ts','react-icons':'index.d.ts','react-icons/lu':'icons-lu.d.ts','../lib':'index.d.ts','next/navigation':'next.d.ts','next/link':'next-link.d.ts'};
+function resolver(nome,de){
+  if(['./','.','./index'].includes(nome)&&de.endsWith('jsx-runtime.d.ts')) return 'tipos/react.d.ts';
+  if(nome==='react'&&de.endsWith('next-link.d.ts')) return 'tipos/react.d.ts';
+  const icones=/^react-icons\/([a-z0-9]+)$/.exec(nome); if(icones&&!mapa[nome]) return 'tipos/icons-'+icones[1]+'.d.ts';
+  if(mapa[nome]) return 'tipos/'+mapa[nome];
+  const base=nome.startsWith('@/')?'src/'+nome.slice(2):new URL(nome,'http://x/'+de.replace(/^\//,'')).pathname.slice(1);
+  for(const e of ['.tsx','.ts','.d.ts','/index.ts','/index.d.ts']) if(pegar(base+e)!==undefined) return base+e;
+}
+const opcoes={strict:true,noEmit:true,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,skipLibCheck:true,lib:['lib.es2022.d.ts','lib.dom.d.ts','lib.dom.iterable.d.ts'],types:[]};
+const host={getSourceFile:(f,v)=>{const s=pegar(f); return s===undefined?undefined:ts.createSourceFile(f,s,v,true)},getDefaultLibFileName:()=>'tipos/lib/lib.es2022.d.ts',getDefaultLibLocation:()=>'tipos/lib',writeFile(){},getCurrentDirectory:()=>'/',getCanonicalFileName:f=>f,useCaseSensitiveFileNames:()=>true,getNewLine:()=>'\n',fileExists:f=>pegar(f)!==undefined,readFile:pegar,
+ resolveModuleNameLiterals:(l,de)=>l.map(x=>{const r=resolver(x.text,de); return {resolvedModule:r?{resolvedFileName:r,extension:r.endsWith('.d.ts')?'.d.ts':r.endsWith('.tsx')?'.tsx':'.ts',isExternalLibraryImport:!r.startsWith('src/')}:undefined}})};
+const programa=ts.createProgram(config.arquivos.map(a=>'src/'+a),opcoes,host);
+const meu=f=>f.replace(/^\//,'').startsWith('src/');
+const todos=ts.getPreEmitDiagnostics(programa);
+const texto=d=>(d.file?d.file.fileName+':'+(d.file.getLineAndCharacterOfPosition(d.start).line+1)+' ':'')+'TS'+d.code+' '+ts.flattenDiagnosticMessageText(d.messageText,' ');
+window.__tipos={conferidos:programa.getSourceFiles().filter(f=>meu(f.fileName)).length,erros:todos.length,lista:todos.slice(0,30).map(texto)};
+document.getElementById('o').textContent=JSON.stringify(__tipos,null,2);
+</script>
